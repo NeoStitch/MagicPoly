@@ -1,3 +1,11 @@
+"""
+Project: MagicPolly - Digital Board Game
+Description: A terminal-based RPG board game set in a magic school where players
+             roll dice, manage stats, collect artifacts, play reflex minigames,
+             and pass milestone exams to graduate.
+Author: [Juan Pablo Rodriguez Esquivel]
+"""
+
 import random
 import sys
 import time
@@ -10,6 +18,8 @@ from rich.panel import Panel
 from rich.table import Table
 
 console = Console()
+
+# Initialize audio mixer safely
 try:
     mixer.init()
     AUDIO_ENABLED = True
@@ -17,7 +27,7 @@ except Exception:
     AUDIO_ENABLED = False
     console.print("[yellow]Audio initialization failed. Sound effects will be disabled.[/yellow]")
 
-# --- Global configuration ---
+# --- Global Configuration ---
 statnames = ["Brains", "Feet", "Arms", "Wand", "Beard"]
 
 Sound_Effects = {
@@ -30,11 +40,12 @@ Sound_Effects = {
     "Coin": "Sounds/coin.wav",
 }
 
+# Preload sound effects into memory
 SOUNDS = {}
 if AUDIO_ENABLED:
     for name, path in Sound_Effects.items():
         if name == "Music":
-            continue  # La música de fondo se carga con mixer.music
+            continue
         if os.path.exists(path):
             try:
                 snd = mixer.Sound(path)
@@ -47,10 +58,16 @@ if AUDIO_ENABLED:
 
 
 def Playsound(name):
+    """
+    Input: name (str) - key identifier of the sound effect.
+    Process: Checks if audio is enabled and plays the requested sound.
+    Output: None.
+    """
     if AUDIO_ENABLED and name in SOUNDS:
         SOUNDS[name].play()
 
 
+# Load and loop background music if available
 if AUDIO_ENABLED and "Music" in Sound_Effects and os.path.exists(Sound_Effects["Music"]):
     try:
         mixer.music.load(Sound_Effects["Music"])
@@ -91,6 +108,11 @@ TILE_COLORS = {
 
 
 def sPrint(sText, delay=0.015):
+    """
+    Input: sText (str) - message to print; delay (float) - pause between characters.
+    Process: Renders Rich markup and prints text character by character.
+    Output: None.
+    """
     formatted_text = console.render_str(str(sText))
     for char in formatted_text:
         console.print(char, end="", highlight=False)
@@ -100,17 +122,30 @@ def sPrint(sText, delay=0.015):
 
 
 def setup():
-    """Generates initial random values for all five player stats."""
+    """
+    Input: None.
+    Process: Generates random initial values within defined ranges for all five stats.
+    Output: list[int] - initial player stats.
+    """
     ranges = [(1, 5), (1, 2), (1, 3), (1, 3), (1, 5)]
     return [random.randint(low, high) for low, high in ranges]
 
 
 def Luckboost(stats):
+    """
+    Input: stats (list[int]) - current player stats.
+    Process: Calculates a random luck modifier scaled by the Beard stat.
+    Output: int - luck bonus value.
+    """
     return round((stats[4] * (random.random() + 1)) / 4)
 
 
 def spell_minigame(length=5, base_time=1.3, stat_bonus=0):
-    """Reflex minigame: type the random key sequence before the timer expires."""
+    """
+    Input: length (int) - key sequence length; base_time (float) - base seconds; stat_bonus (int) - extra time scaling.
+    Process: Generates a random key sequence and checks if the player types it within the time limit.
+    Output: bool - True if succeeded, False if failed or timed out.
+    """
     keys_pool = ["W", "A", "S", "D", "E", "Q"]
     sequence = "".join(random.choices(keys_pool, k=length))
     time_limit = round(base_time + (stat_bonus * 0.1), 2)
@@ -143,7 +178,11 @@ def spell_minigame(length=5, base_time=1.3, stat_bonus=0):
 
 
 def diceRoll(stats, inventory):
-    """Rolls a 6-sided die, allows Misterious pill reroll, and applies Smart Shoes + Beard."""
+    """
+    Input: stats (list[int]) - player stats; inventory (list[str]) - player items.
+    Process: Rolls a 6-sided die, handles Misterious pill reroll, and adds luck and Smart Shoes bonuses.
+    Output: int - total spaces to advance.
+    """
     sPrint("\n [bold blue]-->> Press any key to roll the dice_ [/bold blue]")
     read.readkey()
     n = random.randint(1, 6)
@@ -169,7 +208,11 @@ def diceRoll(stats, inventory):
 
 
 def end():
-    """Displays the victory message upon reaching the final tile."""
+    """
+    Input: None.
+    Process: Plays victory sound and displays the graduation ASCII banner.
+    Output: None.
+    """
     Playsound("Victory")
     banner = fi.figlet_format("Graduated!", font="slant")
     console.print(f"[bold gold1]{banner}[/bold gold1]")
@@ -177,9 +220,14 @@ def end():
     console.print(Panel(content, border_style="gold1", expand=False))
 
 
-# --- INTERFAZ: TABLERO, STATS, TIENDA E INVENTARIO ---
+# --- Board, Stats, Store & Inventory UI ---
 
 def display_Stats(stats, statnames, inventory, coins):
+    """
+    Input: stats (list[int]), statnames (list[str]), inventory (list[str]), coins (int).
+    Process: Renders a Rich table with player stats and coins, plus a panel showing backpack items.
+    Output: None.
+    """
     table = Table(title=f"Current Stats  |  [bold gold1]Coins: {coins}[/bold gold1]", style="white", header_style="bold cyan")
     table.add_column("Stat", justify="left")
     table.add_column("Value", justify="right", style="bold blue")
@@ -197,6 +245,11 @@ def display_Stats(stats, statnames, inventory, coins):
 
 
 def get_tile_type(pos):
+    """
+    Input: pos (int) - tile number on the board.
+    Process: Looks up the tile number in BOARD_CONFIG.
+    Output: str - single-letter tile code or '.' if unassigned.
+    """
     for t_type, spaces in BOARD_CONFIG.items():
         if pos in spaces:
             return t_type
@@ -204,7 +257,11 @@ def get_tile_type(pos):
 
 
 def store(coins, inventory):
-    """Allows the player to spend coins on random or specific artifacts."""
+    """
+    Input: coins (int) - current player coins; inventory (list[str]) - player backpack.
+    Process: Lets the player spend coins on a mystery box or a specific artifact and updates inventory.
+    Output: int - remaining coins after shopping.
+    """
     if len(inventory) >= MAX_INVENTORY:
         sPrint("[bold red]Your backpack is full mate![/bold red]")
         return coins
@@ -262,6 +319,11 @@ def store(coins, inventory):
 
 
 def display_board(player_pos):
+    """
+    Input: player_pos (int) - current tile position (0 to 70).
+    Process: Builds and prints a 7x10 grid panel showing tile types, legend, and player marker.
+    Output: None.
+    """
     rows, cols = 7, 10
     board_output = ""
     for r in range(rows):
@@ -287,7 +349,11 @@ def display_board(player_pos):
 
 
 def use_item_action(stats, inventory):
-    """Allows the player to consume active items before rolling the dice."""
+    """
+    Input: stats (list[int]) - player stats; inventory (list[str]) - player backpack.
+    Process: Allows consuming active items (Magical protein bar) to boost Feet or Arms.
+    Output: None.
+    """
     if not inventory:
         sPrint("[yellow]Your backpack is empty![/yellow]")
         return
@@ -310,10 +376,14 @@ def use_item_action(stats, inventory):
         sPrint("Cancelled.")
 
 
-# --- EVENTOS CON TOMA DE DECISIONES Y MINIJUEGO ---
+# --- Board Events ---
 
 def lecture(stats, coins):
-    """Event: Safe notes (+1 stat, +1 coin) or risky spell minigame (+3 stat, +4 coins / -2 stat)."""
+    """
+    Input: stats (list[int]) - player stats; coins (int) - current coins.
+    Process: Prompts the player to take safe notes or attempt a risky spell minigame, updating stats and coins.
+    Output: int - updated coin count.
+    """
     sPrint("[cyan]You fell in a Lecture square![/cyan]")
     sPrint("The professor is demonstrating a tricky incantation. How do you act?")
     while True:
@@ -346,7 +416,11 @@ def lecture(stats, coins):
 
 
 def accident(stats, inventory, coins):
-    """Event: Dodge with Feet check, cast a shield via reflex minigame, or use Talking gloves."""
+    """
+    Input: stats (list[int]), inventory (list[str]), coins (int).
+    Process: Resolves an exploding cauldron event via Talking gloves, Feet check, or Wand minigame.
+    Output: int - updated coin count.
+    """
     sPrint("[bold red]You fell in an Accident square! A potion cauldron is about to explode![/bold red]")
 
     if "Talking gloves" in inventory:
@@ -398,7 +472,11 @@ def accident(stats, inventory, coins):
 
 
 def Shenaningan(stats, inventory, coins):
-    """Event: Counter classmates' pranks using Arms, Brains, or Talking gloves."""
+    """
+    Input: stats (list[int]), inventory (list[str]), coins (int).
+    Process: Resolves a classmate prank event using Talking gloves, Brains, or Arms check.
+    Output: int - updated coin count.
+    """
     sPrint("[magenta]You fell in a Shenanigan square! Classmates set a magical trap for you![/magenta]")
 
     if "Talking gloves" in inventory:
@@ -440,7 +518,11 @@ def Shenaningan(stats, inventory, coins):
 
 
 def artifact(stats, inventory):
-    """Event: Find an artifact and store it in the player's inventory."""
+    """
+    Input: stats (list[int]), inventory (list[str]).
+    Process: Selects a random artifact and adds it to the backpack, prompting replacement if full.
+    Output: None.
+    """
     Playsound("Coin")
     sPrint("[green]You stumbled upon an ancient hidden chest! Press any key to open it...[/green]")
     read.readkey()
@@ -460,14 +542,18 @@ def artifact(stats, inventory):
                 drop_idx = int(input("Choose item number to replace: ")) - 1
                 if 0 <= drop_idx < len(inventory):
                     dropped = inventory.pop(drop_idx)
-                    inventory.append(found_item)  # <-- Corregido
+                    inventory.append(found_item)
                     sPrint(f"Dropped {dropped} and equipped [green]{found_item}[/green].")
             except ValueError:
                 sPrint("Invalid input. You left the chest behind.")
 
 
 def Magicpolly(stats, coins):
-    """Event: Increases ALL player stats by +1 and grants +5 coins."""
+    """
+    Input: stats (list[int]), coins (int).
+    Process: Increases every player stat by +1 and adds +5 coins.
+    Output: int - updated coin count.
+    """
     Playsound("MagicPolly")
     for i in range(len(stats)):
         stats[i] += 1
@@ -476,10 +562,14 @@ def Magicpolly(stats, coins):
     return coins
 
 
-# --- CHECKPOINTS & MECÁNICAS ---
+# --- Checkpoints & Movement Mechanics ---
 
 def Exam(difficulty, stats, inventory):
-    """Exam checkpoint with items, all-nighter prep, and a practical spellcasting test."""
+    """
+    Input: difficulty (int) - target score; stats (list[int]); inventory (list[str]).
+    Process: Handles exam item usage, all-nighter option, reflex test, and stat checks.
+    Output: int - 1 if passed, 0 if failed.
+    """
     n = random.randint(1, 4)
     sPrint(f"\n[bold yellow]>>> EXAM CHECKPOINT (Difficulty: {difficulty}) <<<[/bold yellow]")
     sPrint(f"Subjects tested today: [bold cyan]Brains[/bold cyan] and [bold cyan]{statnames[n]}[/bold cyan]")
@@ -523,6 +613,11 @@ def Exam(difficulty, stats, inventory):
 
 
 def Position(current, stats, inventory):
+    """
+    Input: current (int) - current tile; stats (list[int]); inventory (list[str]).
+    Process: Advances player position by dice roll, stopping at any passed exam milestone.
+    Output: int - new tile position (capped at 70).
+    """
     target = current + diceRoll(stats, inventory)
     for milestone, _ in EXAM_MILESTONES:
         if current < milestone <= target:
@@ -531,6 +626,11 @@ def Position(current, stats, inventory):
 
 
 def box(current, stats, inventory, coins):
+    """
+    Input: current (int), stats (list[int]), inventory (list[str]), coins (int).
+    Process: Moves player, displays the board, and triggers the event for the landed tile.
+    Output: tuple[int, int] - updated position and updated coin count.
+    """
     current = Position(current, stats, inventory)
     display_board(current)
 
@@ -560,13 +660,23 @@ def box(current, stats, inventory, coins):
 
 
 def Turn(Pos, name, stats, inventory, coins):
+    """
+    Input: Pos (int), name (str), stats (list[int]), inventory (list[str]), coins (int).
+    Process: Announces the start of the player's turn and executes board movement and tile event.
+    Output: tuple[int, int] - updated position and updated coin count.
+    """
     sPrint(f"\n>>>>> Start of your turn: {name}")
     return box(Pos, stats, inventory, coins)
 
 
-# --- GUARDADO, CARGA Y MENÚS ---
+# --- Save, Load & Menu Systems ---
 
 def save_game(filename, currentP, stats, name, inventory, coins):
+    """
+    Input: filename (str), currentP (int), stats (list[int]), name (str), inventory (list[str]), coins (int).
+    Process: Writes the current game state line by line into a text file.
+    Output: bool - True if saved successfully, False otherwise.
+    """
     if not filename:
         sPrint("[red]Invalid file name! Game was not saved.[/red]")
         return False
@@ -584,6 +694,11 @@ def save_game(filename, currentP, stats, name, inventory, coins):
 
 
 def load_game(filename):
+    """
+    Input: filename (str) - path to save file.
+    Process: Reads and validates saved game state; starts a fresh game if file is missing or invalid.
+    Output: tuple[int, list[int], str, list[str], int] - position, stats, name, inventory, and coins.
+    """
     if not filename or not os.path.exists(filename):
         sPrint("[red]Save file does not exist! Starting a new game instead.[/red]")
         name = input("Insert user's name: ").strip() or "Mago"
@@ -609,6 +724,11 @@ def load_game(filename):
 
 
 def menu(currentP, stats, name, inventory, coins):
+    """
+    Input: currentP (int), stats (list[int]), name (str), inventory (list[str]), coins (int).
+    Process: Displays pause menu options (continue, load, save, rules, exit) and executes choice.
+    Output: tuple[int, list[int], str, list[str], int] - updated game state.
+    """
     a = input(
         "\nPress <1> to continue playing"
         "\nPress <2> to load a previous save"
@@ -651,6 +771,11 @@ def menu(currentP, stats, name, inventory, coins):
 
 
 def main():
+    """
+    Input: None.
+    Process: Initializes the game session from the start menu and runs the main turn loop until graduation.
+    Output: None.
+    """
     while True:
         a = input(
             "\nPress <1> for new game"
@@ -666,7 +791,7 @@ def main():
                 name = input("Insert user's name: ").strip() or "Mago"
                 stats = setup()
                 inventory = []
-                coins = 5  # Monedas iniciales para poder probar la tienda
+                coins = 5
                 break
             case "2":
                 file = input("Enter the save file name: ").strip()
