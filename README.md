@@ -176,10 +176,7 @@ Players earn coins by succeeding in events (`+1` to `+4` coins), visiting founta
 * **Victory (Graduation):** Reach **Tile 70** and pass the Final Exam (Difficulty `10`) to graduate and trigger the victory screen.
 * **Setbacks (Exam Failure):** Failing an exam sends you **5 tiles backward** on the board, though you learn from the experience (`+1 Brains` and `+1` to the secondary tested stat if below 6) so you can prepare and try again.
 
-## To be included
-* **Loss conditions** *
-* **Selection of characters for the board** *
-* **System of high perk high drawback ** *
+
 
 ```
 
